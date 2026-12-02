@@ -21,6 +21,22 @@ const INSERT_BATCH_SIZE = 50; // each row carries a 3072-number embedding
 
 export const maxDuration = 120;
 
+// Text files (.md, .txt, …) need the charset in their Content-Type: without
+// it phone browsers read the Thai text as Latin-1 and show garbage.
+function storedContentType(file: File): string | undefined {
+  const isText =
+    file.type.startsWith("text/") || /\.(md|markdown|txt|csv)$/i.test(file.name);
+  if (!isText) return file.type || undefined;
+  const base = file.type.startsWith("text/")
+    ? file.type.split(";")[0]
+    : /\.csv$/i.test(file.name)
+      ? "text/csv"
+      : /\.txt$/i.test(file.name)
+        ? "text/plain"
+        : "text/markdown";
+  return `${base}; charset=utf-8`;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
@@ -129,7 +145,7 @@ export async function POST(request: NextRequest) {
     const storagePath = sopStoragePath(fileId, file.name);
     const { error: storageError } = await admin.storage
       .from(SOP_STORAGE_BUCKET)
-      .upload(storagePath, buffer, { contentType: file.type || undefined, upsert: true });
+      .upload(storagePath, buffer, { contentType: storedContentType(file), upsert: true });
     if (storageError) throw storageError;
 
     const { data: signedUrlData } = await admin.storage
