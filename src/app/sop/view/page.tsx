@@ -42,6 +42,19 @@ function fileNameOf(url: URL): string {
 }
 
 const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name);
+const isDocx = (name: string) => /\.docx$/i.test(name);
+
+const DOCX_STYLES = [
+  "[&_h1]:mt-8 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-[#0C645B]",
+  "[&_h2]:mt-7 [&_h2]:mb-2 [&_h2]:border-b [&_h2]:border-zinc-200 [&_h2]:pb-1 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-[#0C645B]",
+  "[&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_p]:my-2.5",
+  "[&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mb-1",
+  "[&_a]:text-[#0C645B] [&_a]:underline [&_strong]:font-semibold",
+  "[&_table]:my-3 [&_table]:block [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:text-sm",
+  "[&_td]:border [&_td]:border-zinc-200 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top",
+  "[&_th]:border [&_th]:border-zinc-200 [&_th]:bg-[#F2F4F3] [&_th]:px-3 [&_th]:py-2",
+  "[&_img]:mx-auto [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-md",
+].join(" ");
 
 // Lines are kept as written (the manuals put one field per line), and
 // figures are written as ![caption](IMG:<file>) and live in sop-images.
@@ -117,17 +130,28 @@ export default async function SopViewPage({
   }
 
   const name = fileNameOf(url);
-  // PDF, Word and other files open as they are.
-  if (!isMarkdown(name)) redirect(url.toString());
+  const docx = isDocx(name);
+  // PDFs (browsers show them well on phones too) and other files open as they are.
+  if (!isMarkdown(name) && !docx) redirect(url.toString());
 
   let text: string | null = null;
+  let html: string | null = null;
   try {
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
-    if (res.ok) text = new TextDecoder("utf-8").decode(await res.arrayBuffer());
+    if (res.ok) {
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (docx) {
+        const mammoth = await import("mammoth");
+        html = (await mammoth.convertToHtml({ buffer: bytes })).value;
+      } else {
+        text = new TextDecoder("utf-8").decode(bytes);
+      }
+    }
   } catch {
     text = null;
+    html = null;
   }
-  if (text === null) {
+  if (text === null && html === null) {
     return <Notice title="ลิงก์หมดอายุแล้ว" body="ลิงก์เปิดไฟล์ใช้ได้ 1 ชั่วโมง ขอไฟล์คู่มือใหม่ใน LINE ได้เลยครับ" />;
   }
 
@@ -148,9 +172,15 @@ export default async function SopViewPage({
         </a>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-5 text-[15px] leading-relaxed break-words">
-        <Markdown remarkPlugins={[remarkGfm, remarkBreaks]} urlTransform={urlTransform} components={components}>
-          {text}
-        </Markdown>
+        {html !== null ? (
+          // Word manuals, converted by mammoth (the same converter the
+          // dashboard preview uses), styled like the Markdown ones.
+          <div className={DOCX_STYLES} dangerouslySetInnerHTML={{ __html: html }} />
+        ) : (
+          <Markdown remarkPlugins={[remarkGfm, remarkBreaks]} urlTransform={urlTransform} components={components}>
+            {text ?? ""}
+          </Markdown>
+        )}
       </main>
     </div>
   );

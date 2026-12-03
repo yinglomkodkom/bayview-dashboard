@@ -75,6 +75,18 @@ function fileExtension(fileName: string): string {
   return fileName.toLowerCase().split(".").pop() || "";
 }
 
+/**
+ * Files the preview shows in a frame: PDFs as they are, Markdown manuals
+ * through /sop/view, the same formatted page employees get from the LINE card.
+ */
+function previewFrameSrc(doc: { title: string; view_url: string | null }): string | null {
+  if (!doc.view_url) return null;
+  const ext = fileExtension(doc.title);
+  if (ext === "pdf") return doc.view_url;
+  if (ext === "md" || ext === "markdown") return `/sop/view?u=${encodeURIComponent(doc.view_url)}`;
+  return null;
+}
+
 /** True once the choice is complete: a department plus access, or "อื่นๆ" plus a topic. */
 function isGroupReady(groupChoice: string, topic: string, access: SopAccess | "") {
   return groupChoice === OTHER ? topic.trim().length > 0 : SOP_DEPARTMENTS.includes(groupChoice) && access !== "";
@@ -209,7 +221,7 @@ export function SopClient({ initialDocuments, configError }: SopClientProps) {
     setPreviewError(null);
 
     const ext = fileExtension(doc.title);
-    if (ext === "pdf") return; // rendered directly via <iframe>, nothing to fetch
+    if (previewFrameSrc(doc)) return; // shown in an <iframe>, nothing to fetch
 
     setPreviewLoading(true);
     try {
@@ -723,9 +735,9 @@ export function SopClient({ initialDocuments, configError }: SopClientProps) {
             <DialogTitle className="truncate pr-6">{previewDoc?.title}</DialogTitle>
           </DialogHeader>
           <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800/50">
-            {previewDoc && fileExtension(previewDoc.title) === "pdf" ? (
+            {previewDoc && previewFrameSrc(previewDoc) ? (
               <iframe
-                src={previewDoc.view_url ?? undefined}
+                src={previewFrameSrc(previewDoc) ?? undefined}
                 title={previewDoc.title}
                 className="w-full h-[75vh] bg-white"
               />
