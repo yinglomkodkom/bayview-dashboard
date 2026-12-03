@@ -51,32 +51,39 @@ function urlTransform(url: string): string {
   return defaultUrlTransform(url);
 }
 
+// react-markdown passes its syntax-tree node along; it must not reach the DOM.
+function strip<T extends { node?: unknown }>(props: T): Omit<T, "node"> {
+  const { node, ...rest } = props;
+  void node;
+  return rest;
+}
+
 const components: Components = {
-  h1: (p) => <h1 className="mt-8 mb-3 text-xl font-bold text-[#0C645B] first:mt-0" {...p} />,
-  h2: (p) => <h2 className="mt-7 mb-2 border-b border-zinc-200 pb-1 text-lg font-semibold text-[#0C645B]" {...p} />,
-  h3: (p) => <h3 className="mt-5 mb-2 text-base font-semibold" {...p} />,
-  h4: (p) => <h4 className="mt-4 mb-1 font-semibold" {...p} />,
-  p: (p) => <p className="my-2.5" {...p} />,
-  ul: (p) => <ul className="my-2.5 list-disc space-y-1 pl-6" {...p} />,
-  ol: (p) => <ol className="my-2.5 list-decimal space-y-1 pl-6" {...p} />,
+  h1: (p) => <h1 className="mt-8 mb-3 text-xl font-bold text-[#0C645B] first:mt-0" {...strip(p)} />,
+  h2: (p) => <h2 className="mt-7 mb-2 border-b border-zinc-200 pb-1 text-lg font-semibold text-[#0C645B]" {...strip(p)} />,
+  h3: (p) => <h3 className="mt-5 mb-2 text-base font-semibold" {...strip(p)} />,
+  h4: (p) => <h4 className="mt-4 mb-1 font-semibold" {...strip(p)} />,
+  p: (p) => <p className="my-2.5" {...strip(p)} />,
+  ul: (p) => <ul className="my-2.5 list-disc space-y-1 pl-6" {...strip(p)} />,
+  ol: (p) => <ol className="my-2.5 list-decimal space-y-1 pl-6" {...strip(p)} />,
   blockquote: (p) => (
-    <blockquote className="my-3 rounded-r-md border-l-4 border-[#0C645B] bg-[#F2F4F3] px-4 py-2 text-zinc-700" {...p} />
+    <blockquote className="my-3 rounded-r-md border-l-4 border-[#0C645B] bg-[#F2F4F3] px-4 py-2 text-zinc-700" {...strip(p)} />
   ),
   hr: () => <hr className="my-6 border-zinc-200" />,
-  a: (p) => <a className="text-[#0C645B] underline break-words" target="_blank" rel="noopener noreferrer" {...p} />,
+  a: (p) => <a className="text-[#0C645B] underline break-words" target="_blank" rel="noopener noreferrer" {...strip(p)} />,
   table: (p) => (
     <div className="my-3 overflow-x-auto rounded-md border border-zinc-200">
-      <table className="w-full border-collapse text-sm" {...p} />
+      <table className="w-full border-collapse text-sm" {...strip(p)} />
     </div>
   ),
-  th: (p) => <th className="border-b border-zinc-200 bg-[#F2F4F3] px-3 py-2 text-left font-semibold align-top" {...p} />,
-  td: (p) => <td className="border-t border-zinc-100 px-3 py-2 align-top" {...p} />,
-  pre: (p) => <pre className="my-3 overflow-x-auto rounded-md bg-zinc-900 p-3 text-[13px] leading-relaxed text-zinc-100" {...p} />,
+  th: (p) => <th className="border-b border-zinc-200 bg-[#F2F4F3] px-3 py-2 text-left font-semibold align-top" {...strip(p)} />,
+  td: (p) => <td className="border-t border-zinc-100 px-3 py-2 align-top" {...strip(p)} />,
+  pre: (p) => <pre className="my-3 overflow-x-auto rounded-md bg-zinc-900 p-3 text-[13px] leading-relaxed text-zinc-100" {...strip(p)} />,
   code: ({ className, ...p }) =>
     className ? (
-      <code className={`${className} font-mono`} {...p} />
+      <code className={`${className} font-mono`} {...strip(p)} />
     ) : (
-      <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.9em]" {...p} />
+      <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.9em]" {...strip(p)} />
     ),
   img: ({ src, alt }) => (
     <span className="my-4 block">
