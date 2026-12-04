@@ -67,6 +67,7 @@ const STATUS_FILTER_LABELS: Record<string, string> = {
   success: "Success",
   not_found: "Not Found",
   unauthorized: "Unauthorized",
+  timeout: "Time Out",
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -142,9 +143,8 @@ function getResponseTime(log: ChatLog): { seconds: number | null; formatted: str
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-// No "timeout": timed-out requests are kept in Supabase but filtered out of
-// every dashboard view, so there is nothing for that option to show.
-type StatusFilterType = "all" | "success" | "not_found" | "unauthorized";
+// Includes "timeout": the bot never answered these, and admins need to see them.
+type StatusFilterType = "all" | "success" | "not_found" | "unauthorized" | "timeout";
 
 interface EnrichedLog extends ChatLog {
   isStaff: boolean;
@@ -271,7 +271,6 @@ export function ChatLogsTable({
         supabase
           .from("chat_logs")
           .select("*")
-          .neq("status", "timeout")
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
           .range(from, to)
@@ -310,7 +309,6 @@ export function ChatLogsTable({
         { event: "INSERT", schema: "public", table: "chat_logs" },
         (payload) => {
           const newLog = correctStatus(payload.new as ChatLog);
-          if (String(newLog.status).toLowerCase() === "timeout") return;
           if (knownIds.current.has(newLog.id)) return;
           knownIds.current.add(newLog.id);
 
@@ -694,6 +692,7 @@ export function ChatLogsTable({
                   <SelectItem value="success">Success</SelectItem>
                   <SelectItem value="not_found">Not Found</SelectItem>
                   <SelectItem value="unauthorized">Unauthorized</SelectItem>
+                  <SelectItem value="timeout">Time Out</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1103,6 +1102,23 @@ function ChatLogDetailDialog({ log, open, onOpenChange }: ChatLogDetailDialogPro
               )}
             </div>
           </div>
+
+          {/* Why the bot gave no reply (timeout rows) */}
+          {log.status === "timeout" && (
+            <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 space-y-1.5">
+              <p className="text-xs font-bold text-rose-800 dark:text-rose-300">
+                บอทไม่ได้ตอบคำถามนี้ (Time Out)
+              </p>
+              <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
+                {log.error_detail?.trim() || "ไม่มีบันทึกสาเหตุ (แถวนี้บันทึกก่อนที่ระบบจะเก็บสาเหตุ)"}
+              </p>
+              {log.n8n_execution_id && (
+                <p className="text-[0.6875rem] text-zinc-500 dark:text-zinc-400 font-mono">
+                  n8n execution: <span className="select-all">{log.n8n_execution_id}</span>
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
